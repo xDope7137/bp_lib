@@ -1,7 +1,7 @@
 fx_version 'cerulean'
 game 'gta5'
 author 'BP Development'
-version '0.15.0'
+version '0.16.0'
 bp_script 'bp_lib'
 
 lua54 'yes'
@@ -24,6 +24,7 @@ client_scripts {
   'client/prompt/main.lua',
   'client/anim/main.lua',
   'client/progress/main.lua',
+  'client/minigame/main.lua',
   "client/menu/skillMenu.lua",
 }
 
@@ -53,6 +54,8 @@ server_scripts {
   'server/helpers.lua',
   'server/extras.lua',
   'server/jobextras.lua',
+  'server/society.lua',
+  'server/bill.lua',
   'server/main.lua',
   'server/announce.lua',
 }

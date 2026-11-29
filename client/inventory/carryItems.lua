@@ -47,6 +47,11 @@ CarryItems = {
             SetPedComponentVariation(PlayerPedId(), clohting.id, 0, 0, 0)
         end
 
+        -- the carry loop replays the clip while carrying, so the dictionary is held until now
+        if CarryItems.Current.options.anim and CarryItems.Current.options.animDict then
+            RemoveAnimDict(CarryItems.Current.options.animDict)
+        end
+
         DeleteEntity(CarryItems.Current.prop)
         CarryItems.Current.prop = nil
         CarryItems.Current.item = nil

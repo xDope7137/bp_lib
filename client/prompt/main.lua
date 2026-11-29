@@ -37,6 +37,7 @@ local COST_FRAMES = 300   -- the debug read-out's own time per frame is the mean
 
 local prompts, total, nextId = {}, 0, 0
 local cands = {}
+local liveAt = 0          -- when it became live (game timer)
 local live = nil
 local seated = false
 local running = false
@@ -140,6 +141,7 @@ local function setLive(p, why)
     if live == p then return end
     local old = live
     live = p
+    liveAt = GetGameTimer()
     rival = nil
     if old then
         old.shown = false
@@ -425,7 +427,7 @@ local function frame()
                 local hold = nil
                 if holdP == p then hold = (t - holdStart) / p.hold end
                 local k = keys[p.slot]
-                D.Full(p.x, p.y, p.z, k.glyph or k.label, p.label, 255, hold, k.glyph ~= nil)
+                D.Full(p.x, p.y, p.z, k.glyph or k.label, p.label, 255, hold, k.glyph ~= nil, t - liveAt)
             elseif marks then
                 local a = (p.showDistance - p.dist) / (p.showDistance * EDGE)
                 if a > 1 then a = 1 end

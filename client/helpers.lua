@@ -40,33 +40,135 @@ AddEventHandler('onClientResourceStop', function(res) uiCache[res] = nil end)
 
 -- --------------------------------------------------------------- streaming --
 
+--[[
+    The game counts a streaming request against the script whose runtime called the native. These
+    helpers run inside bp_lib, so the request is bp_lib's, and a SetModelAsNoLongerNeeded in the
+    calling script never frees it (it only drops the caller's own requests). Before 0.16.0 every model
+    another script loaded here stayed in memory under bp_lib until bp_lib stopped (resmon "Streaming").
+
+    So bp_lib keeps its own count, per script:
+      - a plain request holds the asset for HOLD_MS after it loads (time to create the entity or play
+        the clip; a spawned entity or a playing clip keeps what it uses), then bp_lib lets it go.
+        Callers that never release anything are covered by this.
+      - keep = true holds it until Core.ReleaseModel / Core.ReleaseAnimDict, or until the script stops.
+      - Core.ReleaseModel / Core.ReleaseAnimDict drop the calling script's hold at once.
+      - a script that stops loses every hold it had.
+    bp_lib calls the release native when no script holds the asset any more.
+]]
+
+local HOLD_MS = 10000
+local holds = { model = {}, dict = {} }   -- [kind][asset] = { [resource] = { keep, until_ } }
+local sweeping = false
+
+local function free(kind, asset)
+    if kind == 'model' then SetModelAsNoLongerNeeded(asset) else RemoveAnimDict(asset) end
+end
+
+local function drop(kind, asset, res)
+    local byRes = holds[kind][asset]
+    if not byRes or not byRes[res] then return end
+    byRes[res] = nil
+    if next(byRes) == nil then
+        holds[kind][asset] = nil
+        free(kind, asset)
+    end
+end
+
+--- Ends every timed hold that ran out. -> true while any timed hold is left.
+local function sweep(now)
+    local left = false
+    for kind, list in pairs(holds) do
+        for asset, byRes in pairs(list) do
+            for res, h in pairs(byRes) do
+                if not h.keep and h.until_ then
+                    if now >= h.until_ then drop(kind, asset, res) else left = true end
+                elseif not h.keep then
+                    left = true      -- still loading
+                end
+            end
+        end
+    end
+    return left
+end
+Helpers._streamSweep, Helpers._streamHolds = sweep, holds     -- tests only
+
+local function startSweep()
+    if sweeping or not CreateThread then return end
+    sweeping = true
+    CreateThread(function()
+        repeat Wait(1000) until not sweep(GetGameTimer())
+        sweeping = false
+    end)
+end
+
+-- Takes (or refreshes) the caller's hold before the request, so a request that times out is freed too.
+local function hold(kind, asset, res, keep)
+    local list = holds[kind]
+    list[asset] = list[asset] or {}
+    local h = list[asset][res] or {}
+    h.keep = h.keep or keep == true
+    h.until_ = nil
+    list[asset][res] = h
+    return h
+end
+
+local function loaded(h)
+    if not h.keep then
+        h.until_ = GetGameTimer() + HOLD_MS
+        startSweep()
+    end
+end
+
 --- Loads a model (name or hash). Returns the hash once loaded, or nil when the model does
 --- not exist or did not load within `timeout` ms (5000 when left out). Needs a thread.
-function Helpers.RequestModel(model, timeout)
+--- bp_lib holds the model for 10 s after it loads; keep = true holds it until Core.ReleaseModel.
+function Helpers.RequestModel(model, timeout, keep)
     local hash = type(model) == 'number' and model or joaat(tostring(model))
     if not IsModelInCdimage(hash) or not IsModelValid(hash) then return nil end
-    if HasModelLoaded(hash) then return hash end
+    local h = hold('model', hash, Helpers.Caller(), keep)
     RequestModel(hash)
     local deadline = GetGameTimer() + (timeout or 5000)
     while not HasModelLoaded(hash) do
-        if GetGameTimer() > deadline then return nil end
+        if GetGameTimer() > deadline then loaded(h) return nil end
         Wait(10)
     end
+    loaded(h)
     return hash
 end
 
 --- Loads an animation dictionary. true once loaded, false when it does not exist or did
 --- not load within `timeout` ms (5000 when left out). Needs a thread.
-function Helpers.RequestAnimDict(dict, timeout)
+--- bp_lib holds the dictionary for 10 s after it loads; keep = true holds it until Core.ReleaseAnimDict.
+function Helpers.RequestAnimDict(dict, timeout, keep)
     if type(dict) ~= 'string' or not DoesAnimDictExist(dict) then return false end
-    if HasAnimDictLoaded(dict) then return true end
+    local h = hold('dict', dict, Helpers.Caller(), keep)
     RequestAnimDict(dict)
     local deadline = GetGameTimer() + (timeout or 5000)
     while not HasAnimDictLoaded(dict) do
-        if GetGameTimer() > deadline then return false end
+        if GetGameTimer() > deadline then loaded(h) return false end
         Wait(10)
     end
+    loaded(h)
     return true
 end
 
-Helpers.Client = { 'NotifyKey', 'UILocale', 'RequestModel', 'RequestAnimDict' }
+--- Drops the calling script's hold on a model loaded with Core.RequestModel (name or hash).
+function Helpers.ReleaseModel(model)
+    local hash = type(model) == 'number' and model or joaat(tostring(model))
+    drop('model', hash, Helpers.Caller())
+end
+
+--- Drops the calling script's hold on a dictionary loaded with Core.RequestAnimDict.
+function Helpers.ReleaseAnimDict(dict)
+    if type(dict) == 'string' then drop('dict', dict, Helpers.Caller()) end
+end
+
+AddEventHandler('onClientResourceStop', function(res)
+    for kind, list in pairs(holds) do
+        for asset, byRes in pairs(list) do
+            if byRes[res] then drop(kind, asset, res) end
+        end
+    end
+end)
+
+Helpers.Client = { 'NotifyKey', 'UILocale', 'RequestModel', 'RequestAnimDict', 'ReleaseModel', 'ReleaseAnimDict' }

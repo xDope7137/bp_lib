@@ -25,6 +25,7 @@ The `Core` table is assembled in `client/main.lua` and `server/main.lua` by load
 - [Core.Prompt](#coreprompt)
 - [Core.ProgressBar](#coreprogressbar)
 - [Core.Anim](#coreanim)
+- [Core.Minigame](#coreminigame)
 - [Core.Menu](#coremenu)
 - [Core.Input](#coreinput)
 - [Core.Poly](#corepoly)
@@ -183,6 +184,8 @@ Returns the framework's array of online player ids.
 - **reason** (0.11.0, optional): why the money moved, for example `"Paycheck"`. Qbox and QBCore write
   it in their money log and pass it to their money events; ESX (1.16.3) has no money log and only
   passes it to its events. Left out, they say `unknown`.
+- Shows the player no notice on any framework (0.16.0; ESX, QBCore and ox showed "You got paid" before). A script
+  that pays someone tells the player itself.
 
 ### `Core.Framework.Money.Get(player, account)`
 Returns the current balance for that account, or `0` for missing items / `nil` for missing players.
@@ -449,6 +452,76 @@ Qbox `money.paycheckSociety`), `false` when not, `nil` when unknown (ESX).
 Which of these characters (at most 10 citizen ids) hold the job (or gang) `name` in any slot, online or
 not: a list of citizen ids, one query (Qbox `player_groups`, QBCore the `players` JSON, ESX `users.job`).
 False plus `'unsupported'` / `'invalid'` / `'failed'`. For paced staff checks, not for every request.
+
+### `Core.Framework.Society` (0.16.0)
+Job and gang account money (society money), the one way every BP script pays into or out of a job account.
+`account` is a job name (`'police'`; `'society_police'` works too) or `'gang:<name>'`.
+
+- `Society.Get(account)` -> whole number, or `nil` when no bank holds that account.
+- `Society.Add(account, amount, reason?)` -> `true`, or `false` plus `'bad_account'` / `'bad_amount'` / `'no_bank'` /
+  `'refused'` / `'error'`.
+- `Society.Remove(account, amount, reason?)` -> the same, plus `'insufficient'` (never takes more than the balance).
+- `Society.Bank(account)` -> the resource that holds the account now, or `nil`. `Society.Banks` = the order asked.
+
+The bank is the first that runs and holds the account, asked at every call, in this order: bp_bank (its
+`GetAccountMoney` / `AddAccountMoney` / `RemoveAccountMoney`: the history names your script and shows the
+reason), Renewed-Banking, qb-banking (keeps the reason), qb-management (gangs through its gang names),
+okokBanking, ESX `esx_addonaccount` (`society_<job>`, no gangs). `amount` is a whole number above 0. Call it
+from a thread (bp_bank waits its turn on the account).
+
+### `Core.Framework.Bill` (0.16.0)
+Charging a player in one call: pay now, or a bill they pay later in the bank (BP Banking, `bp_bank`, only; a bill
+shows on the player's Bills page, named after your script). Works on any server: without bp_bank, pay now takes the
+money the usual way. Call from a thread.
+
+- `Bill.Charge(player, amount, reason, opts?)` -> `true, answer`, or `false, why`. `opts`:
+  `kind = 'now' | 'invoice'` (default `'now'`), `flexible = true` (the server owner may turn it into the other kind:
+  only for a charge where you deliver at once and the player may owe), `from = 'bank' | 'cash'` (pay now),
+  `account` (as below; where pay now goes, and the bill too unless `invoiceAccount`), `invoiceAccount` (where the
+  money of a bill goes, when the charge ends up a bill; pay now ignores it, an unknown name is refused either way),
+  `reference` (your id for one event, such as this repair or this fine: 1 to 64 printable ASCII characters. Use the
+  same reference on every try. Only a charge that moved money or made a bill holds it: after a refusal
+  (`not_enough_money`, `not_enough_cash`, `frozen`) try again with the same reference and it moves once; after it
+  moved, the same reference answers `again = true` and moves nothing, for 10 minutes. Never reuse a reference for
+  another event. A bill keeps its reference while the bill exists; the same reference with another payer, amount or
+  account answers `mismatch`).
+  Pay now answers `{ kind = 'now', tx?, amount, from, account?, reference?, again?, fallback? }`; a bill answers
+  `{ kind = 'invoice', code, ... }` (the `bill` shape below): deliver now, the player owes it.
+  Without bp_bank, or with its pay now off or your script not allowed, a pay now (or a flexible charge) is taken
+  with `Core.Framework.Money.TryRemove` and paid into `account` with `Core.Framework.Society.Add`
+  (`fallback = true`; `accountError` when the account could not be paid, the money is taken anyway). A bill that is
+  not flexible answers `false, 'not_available'` there: charge now instead. When bp_bank runs but the call fails
+  (`'error'`, for example bp_bank stopping mid-call), nothing is taken by bp_lib: retry later with the same reference.
+  bp_bank may have taken the money before it failed, so a reference that ended in `'error'` keeps answering
+  `'error'` while bp_bank is away, and is never taken a second time the usual way. Once bp_bank is back it answers
+  that reference itself. A charge without a reference cannot be told apart from a new one: always send a reference.
+- `Bill.Ways()` -> `{ now = true, invoice = bool }`.
+
+- `Bill.Available()` -> `true` when bp_bank runs and its Bills are on (any script may bill). When `false`, take
+  payment your usual way, or use `Bill.Charge`, which does that for you.
+- `Bill.Send(player, amount, reason, opts?)` -> `true, bill`, or `false, why`. `player` is a server id or a citizen
+  id (offline works). `opts.account`: where the money goes (`'police'`, `'job:police'`, `'gang:ballas'`, or an
+  account number); left out, the money leaves the economy (a fine). `opts.reference`: your own id; the same
+  reference twice makes one bill (the second call answers the first bill).
+- `Bill.Get(id)` -> `bill`, or `nil, why`. `Bill.Cancel(id)` -> `true, bill`, or `false, why` (open bills only).
+  `id` is the bill's code (`INV-XXXX-XXXX`) or your reference. Your script sees and cancels only its own bills.
+- `bill` = `{ code, state ('open' | 'paid' | 'cancelled'), amount, reason, reference?, payer, account?, made, due,
+  paidAt?, tx?, cancelledBy? }`.
+- `Bill.Event` = `'bp_bank:bill'`, a server event when one of the bills is paid or cancelled:
+  `{ code, reference?, script, state, amount, payer, at, tx?, by? }`. Check `ev.script == GetCurrentResourceName()`.
+- `why`: `'no_bank'`, `'error'`, `'not_available'`, or bp_bank's answer: `'not_enough_money'`, `'frozen'`, `'mismatch'`,
+  `'limit_reached'`, `'unknown_payer'`, `'feature_off'`, `'not_in_thread'`,
+  `'too_fast'`, `'bad_amount'`, `'reason_needed'`, `'invalid'`, `'unknown_payer'`, `'unknown_account'`,
+  `'max_invoices'`, `'busy'`, `'unknown_bill'`, `'already_done'`, `'server_error'`.
+
+```lua
+local ok, res = Core.Framework.Bill.Charge(src, 1500, 'Engine repair', { account = 'mechanic', reference = 'repair-' .. jobId, flexible = true })
+if not ok then return notify(src, res) end           -- 'not_enough_money', 'frozen', ...
+finishRepair(jobId)                                   -- res.kind 'now': paid; 'invoice': the player owes res.code
+AddEventHandler(Core.Framework.Bill.Event, function(ev)
+    if ev.script == GetCurrentResourceName() and ev.state == 'paid' then finishRepair(ev.reference) end
+end)
+```
 
 ### `Core.Framework.Vehicles.SetPlate(identifier, oldPlate, newPlate)`
 Qbox, QBCore, ESX. Moves an owned vehicle's plate in the framework's vehicles table (`player_vehicles` /
@@ -744,7 +817,7 @@ The server owner sets these in `shared/config.lua`:
 | `Config.Prompt` | `'3d'` | `'3d'`: the key and the label are drawn in the world, on the point itself. `'textui'`: the server's own text box (`Config.TextUI`) shows `[E] label`, and a small mark is drawn at the point. With no text box loaded, `'textui'` falls back to `'3d'`. |
 | `Config.PromptMark` | `true` | A small mark at each prompt that is in sight but not live (both looks). `false` turns the marks off. |
 | `Config.PromptKeys` | `{ 'E', 'G' }` | The default keys of the two prompt keys. Players can rebind both in the game's key settings (FiveM section). |
-| `Config.PromptStyle` | see the file | The `3d` look: `scale` (0.34), `font` (4), and the colours `key`, `keyBack`, `text`, `back`, `mark`, `fill` as `{ r, g, b }`, plus `backAlpha` (170) and `markSize` (0.0045, a share of the screen width). |
+| `Config.PromptStyle` | see the file | The `3d` look: `scale` (0.36), `font` (4), and the colours `key`, `keyBack`, `text`, `back`, `mark`, `fill`, `fillEnd` (first and last colour of the hold ring) as `{ r, g, b }`, plus `backAlpha` (190) and `markSize` (0.0045, the dot's share of the screen width). |
 
 The text box is shared with other scripts. A text another script shows through bp_lib's `Core.TextUI.Draw` is never covered or hidden by a prompt. While it is on the box, the live prompt is drawn in 3D instead, and it moves back to the box when the box is free. A box another script opens directly through its text box resource (for example `lib.showTextUI` of ox_lib, or the export of ps-ui, okokTextUI, jg-textui or qb-core) cannot be seen by bp_lib. A live `textui` prompt may replace that text, and when the prompt goes it hides the box. Scripts that show their own text next to prompts should draw it with `Core.TextUI.Draw`, or the server should use the `3d` look.
 
@@ -951,6 +1024,150 @@ Core.Anim.Stop(id)
 ```
 
 `Used by:` `bp_mechanic`.
+
+---
+
+## Core.Minigame
+
+(0.16.0) Small key games for things like lockpicking, drawn by bp_lib itself with game natives. No NUI
+page, no extra files, no other resource needed. The look is set in `Config.MinigameStyle`.
+
+Source: `client/minigame/main.lua` (the runner), one file per game in `client/minigame/`.
+
+bp_lib does the common work for every game: one game at a time, the animation through
+[Core.Anim](#coreanim), all controls blocked except looking around, chat and push to talk, the cancel key,
+a hard time cap, and cleanup. A game ends early when the player dies, ragdolls, falls, swims or is cuffed,
+and when the script that started it (or the game's own script) stops.
+
+### `Core.Minigame.Play(name, options)` -> `won, result`
+Blocks the calling thread (call it from a thread). `result = { reason, misses, ms }`.
+
+| `reason` | When |
+|---|---|
+| `won` | the game was won |
+| `failed` | the game was lost (too many misses, time on a row ran out, or the game raised an error) |
+| `cancelled` | the player pressed the cancel key, `Core.Minigame.Cancel()` was called, or the player ragdolled, fell, swam or was cuffed |
+| `busy` | another game is running on this client |
+| `unknown_game` | no game has that name |
+| `dead` | the player is dead or died during the game |
+| `stopped` | the calling script, the game's script or bp_lib stopped |
+| `timeout` | `timeLimit` ran out |
+
+Common options:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `rounds` | `3` | rounds to play, 1 to 20 |
+| `difficulty` | `'medium'` | `'easy'`, `'medium'` or `'hard'` |
+| `misses` | `0` | misses allowed before the game is lost |
+| `canCancel` | `true` | the cancel key works (`Config.MinigameCancelKey`, default `X`, players can rebind it as "Cancel minigame") |
+| `anim` | | a [Core.Anim](#coreanim) spec, played from start to end of the game |
+| `title` | the game's label | text on the plate |
+| `timeLimit` | `120000` | ms, hard cap (100 to 600000) |
+| `allowRagdoll`, `allowFalling`, `allowSwimming`, `allowCuffed` | `false` | do not end the game on these |
+
+```lua
+CreateThread(function()
+    local won, res = Core.Minigame.Play('skillcheck', {
+        rounds = 4, difficulty = 'medium', title = 'Picking the lock',
+        anim = { dict = 'mp_common', clip = 'givetake1_a', flag = 49 },
+    })
+    if won then
+        TriggerServerEvent('myscript:opened')
+    elseif res.reason == 'failed' then
+        TriggerServerEvent('myscript:failedTry', res.misses)
+    end
+end)
+```
+
+Built-in games:
+
+- `skillcheck`: a marker runs once along a bar per round. Press the key while it is inside the lit zone.
+  A press outside the zone, or no press, is a miss. Harder = faster marker and a smaller zone.
+  Own options: `key` (default `'SPACE'`), `sweepMs` (one run of the marker), `zone` (zone size, 0.03 to 0.5 of the bar).
+- `sequence`: a row of keys. Press them in order before the time bar runs out. A wrong key is a miss and
+  the row stays where it was. A row the time ran out on loses the game. Harder = longer rows.
+  Own options: `length` (1 to 10), `timeMs` (time for one row), `keys` (default `{ 'W', 'A', 'S', 'D' }`).
+  The keys show as the player has them bound.
+
+Key names a game can read: `A`, `D`, `DOWN`, `E`, `ENTER`, `LEFT`, `Q`, `RIGHT`, `S`, `SPACE`, `UP`, `W`
+(`Core.Minigame.Keys`).
+
+### `Core.Minigame.Register(name, game)` -> `true` or `false, reason`
+Adds a game. `game = { label, Run = function(ctx, opts) return won, misses end }`. Name: letters, digits,
+`_` and `-`, up to 32, not case sensitive. Reasons: `bad_name`, `bad_game` (no `Run`), `taken` (a built-in
+name, or a name another script registered). The same script may register its name again to replace it.
+Games are dropped when the script that registered them stops.
+
+`Run` runs in its own thread. It must call `Wait(0)` once per frame and return as soon as `ctx.stop()` is
+true. `opts` holds the common options already checked, plus any field the caller passed. `ctx` gives:
+
+| Member | Does |
+|---|---|
+| `ctx.stop()` | `true` when the game must end now (cancel, death, time cap, a script stopped) |
+| `ctx.now()`, `ctx.time()` | ms since the game started; the game clock |
+| `ctx.level({ easy = a, medium = b, hard = c })` | the value for this game's difficulty |
+| `ctx.random(a, b)` | `math.random` |
+| `ctx.miss()`, `ctx.misses()` | count a miss and get the total (reported even when the game is cancelled) |
+| `ctx.pressed(key)` | `true` when the key was pressed this frame |
+| `ctx.anyPressed(list)` | the first key of `list` (default all) pressed this frame, or `nil` |
+| `ctx.keyLabel(key)`, `ctx.isKey(key)` | text that draws the key as the player bound it; a known key name |
+| `ctx.panel({ title, right, height, width, hint })` | the plate in the bp look with title, right text, key hints and the cancel key. Returns the content area `{ x, y, left, right, width, top, bottom }` |
+| `ctx.rect(x, y, w, h, colour, alpha)` | a rectangle (centre, shares of the screen) |
+| `ctx.text(str, x, y, { scale, colour, alpha, align, outline })` | text, `align` = `'left'`, `'centre'` or `'right'` |
+| `ctx.textWidth(str, scale)` | text width |
+| `ctx.bar(x, y, w, frac, colour, h)` | a filled bar on a faint track |
+| `ctx.pips(x, y, list, count)` | round squares; `list[i]` = `'hit'`, `'miss'`, `'now'` or `nil` |
+| `ctx.style` | the style table (`Config.MinigameStyle` with defaults): `text`, `back`, `fill`, `miss`, `track`, `zone`, `mark`, ... |
+| `ctx.difficulty` | `'easy'`, `'medium'` or `'hard'` |
+
+Every draw and key helper does nothing once the game is over.
+
+A custom game: hold the key while a bar fills, let go inside the green part.
+
+```lua
+local Core = exports.bp_lib:Core()
+
+Core.Minigame.Register('hold', {
+    label = 'Hold and release',
+    Run = function(ctx, opts)
+        local speed = ctx.level({ easy = 0.6, medium = 0.9, hard = 1.3 })   -- bar fills per second
+        for round = 1, opts.rounds do
+            local fill, held = 0.0, false
+            while true do
+                if ctx.stop() then return false end
+                local down = IsDisabledControlPressed(0, 22)                  -- SPACE
+                if down then held = true; fill = fill + speed * GetFrameTime() end
+                if held and not down or fill >= 1.0 then break end
+                local L = ctx.panel({ right = round .. '/' .. opts.rounds, height = 0.02,
+                    hint = ctx.keyLabel('SPACE') .. ' Hold' })
+                ctx.rect(L.x + L.width * 0.3, L.y, L.width * 0.2, 0.008, ctx.style.fill, 120)
+                ctx.bar(L.x, L.y, L.width, fill, ctx.style.text, 0.008)
+                Wait(0)
+            end
+            if fill < 0.7 or fill > 0.9 then
+                if ctx.miss() > opts.misses then return false end
+            end
+        end
+        return true
+    end,
+})
+
+-- elsewhere: local won = Core.Minigame.Play('hold', { rounds = 2 })
+```
+
+### `Core.Minigame.List()` -> names
+The built-in games first, then the registered ones A to Z.
+
+### `Core.Minigame.Active()` -> `true, name` or `false`
+### `Core.Minigame.Cancel()` -> `true` when a game was running
+Ends the running game as `cancelled`, also when `canCancel` is false.
+
+### `Core.Minigame.Version`
+`1`. On the server, `Core.Minigame = { Version = 1, Games = { 'skillcheck', 'sequence' } }` (the built-in
+names, to check a game name in a config). Games are only played on the client.
+
+`Used by:` `bp_storageunits` (break-ins).
 
 ---
 
@@ -1506,8 +1723,10 @@ A script that uses the 0.11.0 additions checks `(lib.HelpersVersion or 0) >= 2` 
 | `Core.TargetScript()` | server | 0.14.0. Which target script the server runs right now: `'ox_target'`, `'qb-target'` or `'qtarget'` and the resource's folder name, or `nil` when none is running. Read at call time (a target script started after bp_lib counts). A `Config.Target` set by hand is the only one that counts; with `'auto'` the first one running wins. `Core.Target` itself stays client only. |
 | `Core.NotifyKey(key, kind?, ...)` | client | Same as the server one, for the local player. |
 | `Core.UILocale(prefixes?)` | client | Every key in the script's `locales/en.json`, translated, for its NUI. Optional prefix filter like `{ 'ui_', 'err_' }`. Cached. |
-| `Core.RequestModel(model, timeout?)` | client | Hash once loaded, nil when missing or timed out (5000 ms). Needs a thread. |
-| `Core.RequestAnimDict(dict, timeout?)` | client | true once loaded, false when missing or timed out (5000 ms). Needs a thread. |
+| `Core.RequestModel(model, timeout?, keep?)` | client | Hash once loaded, nil when missing or timed out (5000 ms). Needs a thread. Since 0.16.0 bp_lib holds the model for 10 s after it loads, then frees it (create your entity in that time; the entity keeps its model). `keep = true` holds it until `Core.ReleaseModel` or until your script stops. |
+| `Core.RequestAnimDict(dict, timeout?, keep?)` | client | true once loaded, false when missing or timed out (5000 ms). Needs a thread. Same 10 s hold as RequestModel since 0.16.0 (a clip already playing keeps going). `keep = true` holds it until `Core.ReleaseAnimDict` or until your script stops. |
+| `Core.ReleaseModel(model)` | client | 0.16.0. Drops your script's hold on a model loaded with `Core.RequestModel` at once. A plain `SetModelAsNoLongerNeeded` in your script does not do this: the request belongs to bp_lib. |
+| `Core.ReleaseAnimDict(dict)` | client | 0.16.0. Drops your script's hold on a dictionary loaded with `Core.RequestAnimDict`. |
 
 `Core.Role` takes one table:
 
@@ -1711,6 +1930,8 @@ Config.Prompt      = '3d'         -- 0.15.0, Core.Prompt look: '3d' or 'textui'
 Config.PromptMark  = true         -- the small mark at prompts not yet in reach
 Config.PromptKeys  = { 'E', 'G' } -- default keys of the two prompt key mappings
 Config.PromptStyle = { ... }      -- size, font and colours of the '3d' look (see Core.Prompt)
+Config.MinigameCancelKey = 'X'   -- 0.16.0, default cancel key of Core.Minigame (players can rebind it)
+Config.MinigameStyle = { ... }    -- 0.16.0, position, size, font and colours of the minigames
 Config.Groups = {
     MemberLimit = 4,
     Timeout     = { min = 0, sec = 10 }, -- delay before owner migration after disconnect

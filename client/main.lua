@@ -29,6 +29,7 @@ Core.Framework = LoadModule("framework", Config.Framework)
 Core.Inventory = LoadModule("inventory", Config.Inventory)
 Core.VehicleKeys = LoadModule("vehiclekeys", Config.VehicleKeys)
 -- Core.ProgressBar and Core.Progress: client/progress/main.lua (0.15.0), after Core.Anim
+-- Core.Minigame: client/minigame/main.lua (0.16.0), after Core.Anim
 Core.Notify = LoadModule("notifications", Config.Notifications)
 Core.Weather = LoadModule("weathersync", Config.WeatherSync)
 Core.Dispatch = LoadModule("dispatch", Config.Dispatch)

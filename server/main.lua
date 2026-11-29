@@ -99,6 +99,9 @@ Core.LoadLocales = loadLocales
 Core.GetLocales = getLocales
 Core.Print = Utils.Print
 Core.Utils = Utils
+-- 0.16.0: the minigames are played on the client (client/minigame/). The server knows the built-in
+-- names so a script can check a configured game name.
+Core.Minigame = { Version = 1, Games = { 'skillcheck', 'sequence' } }
 
 -- Shared helpers (shared/helpers.lua, server/helpers.lua): lib.Say, lib.Plate.Normalize ...
 -- 1 = 0.10.0 helpers. 2 = 0.11.0: Amount, Lock, IsNear, Role, Money.TryRemove, OnMoneyChange,
@@ -106,7 +109,9 @@ Core.Utils = Utils
 -- 3 = 0.12.0: the job and gang reads (Framework.JobOf, GangOf, OnJob, JobList, PaycheckSociety,
 -- CharactersWithJob; server/jobextras.lua).
 -- 4 = 0.14.0: TargetScript (which target script the server runs).
-Core.HelpersVersion = 4
+-- 5 = 0.16.0: Framework.Society (job and gang account money, server/society.lua) and Framework.Bill (bank bills
+-- through bp_bank, server/bill.lua).
+Core.HelpersVersion = 5
 for _, list in ipairs({ Helpers.Shared, Helpers.Server }) do
     for _, name in ipairs(list) do Core[name] = Helpers[name] end
 end
@@ -114,6 +119,8 @@ end
 ApplyServerCompat(Core)
 AttachServerExtras(Core)
 AttachJobExtras(Core)
+AttachSociety(Core)
+AttachBill(Core)
 
 if Core.Framework and Core.Framework.RegisterCallback then
     Core.Framework.RegisterCallback("bp_lib:GetSkillData", function(source, cb)

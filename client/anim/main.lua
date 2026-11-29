@@ -224,14 +224,16 @@ function A.Play(o)
     CreateThread(function()
         local until_ = GetGameTimer() + LOAD_MS
         if s.dict then
+            -- the request is taken either way: count it now, so finish() frees it after a timeout or an
+            -- early stop as well (finish drops dictHeld once, whenever it runs)
+            h.dictHeld = true
+            useDict(s.dict, 1)
             if not loadDict(s.dict, until_) then
                 if Config.Debug then print(('[bp_lib] anim %s of %s: %s did not load'):format(h.id, h.owner, s.dict)) end
                 finish(h, false)
                 return
             end
             if h.dead then return end
-            h.dictHeld = true
-            useDict(s.dict, 1)
         end
         if h.dead then return end
         if (s.dict or s.scenario) and onPed[ped] == h.id then
@@ -240,7 +242,11 @@ function A.Play(o)
         end
         for _, p in ipairs(s.props) do
             if h.dead then return end
-            if loadModel(p.hash, until_) and not h.dead then makeProp(h, p) end
+            if loadModel(p.hash, until_) and not h.dead then
+                makeProp(h, p)
+            else
+                SetModelAsNoLongerNeeded(p.hash)   -- timed out or stopped while loading
+            end
         end
     end)
     return h.id

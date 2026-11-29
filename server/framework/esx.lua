@@ -66,11 +66,26 @@ Framework = {
     -- writes users.is_dead, esx_policejob keeps cuffs on the client): Core.Framework.Condition
     -- reads state bags and health only.
     ConditionMeta = function() return nil end,
+    -- ESX setMeta takes only a number, string or table and throws on anything else, so:
+    -- true is saved as 1, and false or nil removes the key (getMeta then gives nil).
+    -- Both read the same as before in an `if` test. Errors from ESX come back as false.
     SetMetadata = function(player, key, value)
         local xPlayer = ESX.GetPlayerFromId(player)
         if not xPlayer or not xPlayer.setMeta then return end
-        xPlayer.setMeta(key, value)
-        return true
+        if value == true then
+            value = 1
+        end
+        local ok
+        if value == false or value == nil then
+            if not xPlayer.clearMeta then return false end
+            ok = pcall(function()
+                if xPlayer.getMeta and xPlayer.getMeta(key) == nil then return end
+                xPlayer.clearMeta(key)
+            end)
+        else
+            ok = pcall(xPlayer.setMeta, key, value)
+        end
+        return ok
     end,
     CharacterExists = function(identifier)
         return Core.Database.ScalarSync("SELECT 1 FROM users WHERE identifier = ?", { identifier }) ~= nil
@@ -160,7 +175,6 @@ Framework = {
 
             if math.ceil(amount) <= 0 then return true end
 
-            TriggerClientEvent("bp_lib:notify", player, locale("paid_title"), locale("you_got_paid"):format(math.ceil(amount)), "success")
             return xPlayer.addAccountMoney(account, math.ceil(amount), reason)
         end,
         Get = function(player, account)

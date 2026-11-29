@@ -165,7 +165,6 @@ Framework = {
             local Player = QBCore.Functions.GetPlayer(player)
             if not Player then return end
 
-            TriggerClientEvent("bp_lib:notify", player, locale("paid_title"), locale("you_got_paid"):format(amount), "success")
             return Player.Functions.AddMoney(account, amount, reason)
         end,
         Get = function(player, account)

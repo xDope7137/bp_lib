@@ -86,6 +86,25 @@ Config.ProgressStyle = { -- Look of bp_lib's own bar. Colours are { red, green, 
     cancelText = 'Cancel',       -- the word next to the cancel key
 }
 
+-- Minigames of BP scripts (Core.Minigame): drawn by bp_lib itself, the same on every server
+Config.MinigameCancelKey = 'X' -- Default key that leaves a minigame. Players can rebind it in the game's key settings
+Config.MinigameStyle = { -- Look of the minigames. Colours are { red, green, blue }, 0 to 255
+    x = 0.5, y = 0.8,            -- where the game sits, as a share of the screen
+    width = 0.2,                 -- its minimum width, as a share of the screen
+    scale = 0.36,                -- text size
+    font = 4,                    -- GTA font number
+    text = { 255, 255, 255 },    -- the title and the key hints
+    back = { 17, 24, 29 },       -- the plate behind it
+    backAlpha = 220,             -- how solid that plate is, 0 to 255
+    track = { 255, 255, 255 },   -- empty bars (drawn faint)
+    fill = { 86, 229, 184 },     -- hits, done keys, the time bar and the round counter
+    miss = { 240, 98, 98 },      -- misses and wrong keys
+    zone = { 86, 229, 184 },     -- the zone of the skill check
+    mark = { 255, 255, 255 },    -- the moving marker of the skill check
+    cancelText = 'Cancel',       -- the word next to the cancel key
+    hitText = 'Hit',             -- the word next to the skill check key
+}
+
 Config.Menu = 'auto'
 Config.MenuResource = nil -- The menu system folder name that you're using (auto-filled when using 'auto')
 --SUPPORTED MENU SCRIPT NAMES TO PUT IN: Config.Menu = ""
@@ -131,16 +150,17 @@ Config.Prompt = '3d' -- How "press E" prompts of BP scripts look (Core.Prompt)
 Config.PromptMark = true -- true = a small mark shows where a prompt is before you are close enough to use it
 Config.PromptKeys = { 'E', 'G' } -- Default keys of the two prompt keys. Players can rebind both in the game's key settings (FiveM)
 Config.PromptStyle = { -- Look of the '3d' prompt. Colours are { red, green, blue }, 0 to 255
-    scale = 0.34,                -- text size
+    scale = 0.36,                -- text size
     font = 4,                    -- GTA font number
-    key = { 255, 255, 255 },     -- the key letter
-    keyBack = { 20, 22, 26 },    -- the box behind the key
+    key = { 24, 18, 34 },        -- the key letter
+    keyBack = { 255, 250, 246 }, -- the round cap behind the key
     text = { 255, 255, 255 },    -- the label
-    back = { 20, 22, 26 },       -- the plate behind the label
-    backAlpha = 170,             -- how solid that plate is, 0 to 255
-    mark = { 255, 255, 255 },    -- the small mark
-    markSize = 0.0045,           -- its size, as a share of the screen width
-    fill = { 76, 175, 80 },      -- the bar that fills while a key is held
+    back = { 18, 14, 26 },       -- the plate behind the label, it fades out to the right
+    backAlpha = 190,             -- how solid that plate is, 0 to 255
+    mark = { 255, 250, 246 },    -- the small mark
+    markSize = 0.0045,           -- size of its dot, as a share of the screen width
+    fill = { 255, 138, 92 },     -- the ring that fills while a key is held: its first colour
+    fillEnd = { 214, 92, 190 },  -- and its last
 }
 
 Config.Poly = 'auto'

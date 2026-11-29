@@ -80,7 +80,6 @@ Framework = {
             xPlayer.set('accounts', accounts)
 
             if account == 'cash' then
-                TriggerClientEvent("bp_lib:notify", player, Core.Locale("paid_title"), Core.Locale("you_got_paid"):format(amount), "success")
                 exports.ox_inventory:AddItem(player, 'money', amount)
             end
 
