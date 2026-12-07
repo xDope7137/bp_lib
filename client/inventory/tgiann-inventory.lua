@@ -14,6 +14,7 @@ Inventory = {
             slots = slots,
             weight = maxWeight,
         })
+        if response == false then return end     -- the server did not allow it
 
         exports[Config.InventoryResource]:OpenInventory('stash', stashName, {
             maxweight = maxWeight,

@@ -571,17 +571,35 @@ Core.Inventory.AddCarriableItem('cardboard_box', {
 Unregisters a carry item and clears the player's pose if it was active.
 
 ### `Core.Inventory.OpenStash(stashName, maxWeight, slots)`
-Registers (server-side, via callback) and immediately opens a stash. Only meaningful with `ox_inventory`.
+Opens a stash for this player. Since 0.16.1 your server script allows it first with
+`Core.Inventory.AllowStash`, after its own checks:
 
 ```lua
-Core.Inventory.OpenStash('mystash_'..plate, 100000, 50)
+-- server: the player may use this locker and stands next to it
+Core.Inventory.AllowStash(src, 'mystash_' .. id, 100000, 50)
+TriggerClientEvent('myscript:openLocker', src, id)
+
+-- client
+RegisterNetEvent('myscript:openLocker', function(id)
+    Core.Inventory.OpenStash('mystash_' .. id, 100000, 50)
+end)
 ```
+
+Without it the stash stays closed and the server console names it. This goes for `ox_inventory` (a stash another
+script or the data file registered keeps its own rules instead), `qb-inventory-new`, `tgiann-inventory` and
+`origen_inventory`. The other inventories open the stash themselves. For a script you cannot change, see
+`Config.StashesOpenToAll` in `shared/config.lua`: any player can open a stash on that list from anywhere.
 
 ---
 
 ## Core.Inventory (server)
 
 Source: `server/inventory/<system>.lua`.
+
+### `Core.Inventory.AllowStash(source, stashName, maxWeight?, slots?)` (0.16.1)
+Lets this player open this stash once in the next 10 seconds with the client's `OpenStash`. Call it after your own
+checks (owner, key, job, distance). `maxWeight` and `slots`, when given, win over what the client sends.
+- **Returns:** `true`, or `false` for a player who is not there or an empty name.
 
 ### `Core.Inventory.AddItem(source, item, amount, metadata)`
 - **Returns:** `boolean` — `false` when the inventory cannot carry the item, otherwise the result of the underlying call.
@@ -1479,7 +1497,8 @@ These functions are sugar over server callbacks (`bp_lib:CreateEntity`, `:Create
 ### `Core.EntitySync.CreateEntity(model, pos, args)`
 - **pos:** `vector4` (`pos.w` = heading).
 - **args:** `{ freeze = boolean }`.
-- **Returns:** `{ entity = number, netId = number }` or `false`.
+- **Returns:** `{ entity = number, netId = number }` or `false` (the model never spawned within 30 s, or the
+  player asked for more than 30 spawns in a minute).
 
 ### `Core.EntitySync.CreateVehicle(model, pos, args)`
 Same as above, server-side it uses `CreateVehicle` and joaat-hashes `model`.
@@ -1835,7 +1854,7 @@ Returns the player's items in the lib's normalized shape (`{ item, count, metada
 ### `bp_lib:inventory:RegisterStash`
 Source: `server/inventory/ox_inventory.lua`.
 
-Payload: `{ stashName, slots, weight }`. Registers a stash and returns `true`. Used internally by `Core.Inventory.OpenStash`.
+Payload: `{ stashName, slots, weight }`. Returns `true`, or `false` when the server did not allow the stash. Used internally by `Core.Inventory.OpenStash`.
 
 ### `bp_lib:SpawnVehicle`
 Source: `server/framework/qbx.lua` (and the qb framework file).

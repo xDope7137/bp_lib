@@ -46,6 +46,12 @@ Config.CarryItemsEnabled = true -- Should the Carry Items system be enabled
     jaksam_inventory
 ]]
 
+-- Stashes that scripts NOT made by BP Development open through bp_lib. Leave it empty unless the server console
+-- says a stash was not opened and you know which of your scripts it belongs to.
+-- WARNING: every player, cheaters included, can open a stash on this list from anywhere on the map.
+-- Full names, or the start of a name (3 letters or more) followed by *: { 'trash_can', 'locker_*' }
+Config.StashesOpenToAll = {}
+
 Config.Target = 'auto'
 Config.TargetResource = nil -- The target system folder name that you're using (auto-filled when using 'auto')
 --SUPPORTED TARGET SCRIPT NAMES TO PUT IN: Config.Target  = ""

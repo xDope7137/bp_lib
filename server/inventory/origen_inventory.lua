@@ -55,10 +55,13 @@ Core.Framework.RegisterCallback("bp_lib:GetPlayerInventory", function(player, cb
 end)
 
 Core.Framework.RegisterCallback("bp_lib:inventory:RegisterStash", function(player, cb, data)
-    exports.origen_inventory:registerStash(data.stashName, {
-        label = data.stashName,
-        slots = data.slots,
-        weight = data.weight
+    local name = type(data) == 'table' and data.stashName
+    local allow = type(name) == 'string' and name ~= '' and StashAllowed(player, name)
+    if not allow then return cb(false) end
+    exports.origen_inventory:registerStash(name, {
+        label = name,
+        slots = allow.slots or data.slots,
+        weight = allow.weight or data.weight
     })
     cb(true)
 end)

@@ -1,7 +1,7 @@
 fx_version 'cerulean'
 game 'gta5'
 author 'BP Development'
-version '0.16.0'
+version '0.16.1'
 bp_script 'bp_lib'
 
 lua54 'yes'
@@ -56,6 +56,7 @@ server_scripts {
   'server/jobextras.lua',
   'server/society.lua',
   'server/bill.lua',
+  'server/stashes.lua',
   'server/main.lua',
   'server/announce.lua',
 }

@@ -396,6 +396,7 @@ Framework = {
 }
 
 local function spawnVehicleCallback(player, model, pos)
+    if not SpawnAllowed(player) then return end
     local netId = qbx.spawnVehicle({ model = model, spawnSource = pos })
     return netId
 end

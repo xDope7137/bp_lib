@@ -25,6 +25,8 @@ Dispatch = function(data)
 end
 
 RegisterNetEvent('bp_lib:server:dispatch:send', function(data)
+    if type(data) ~= 'table' or type(data.police_jobs) ~= 'table' then return end
+    if not Helpers.Bucket(source, 'dispatch', 10, 60000) then return end
     Dispatch(data)
 end)
 

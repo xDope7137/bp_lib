@@ -79,8 +79,21 @@ Core.Framework.RegisterCallback("bp_lib:GetPlayerInventory", function(player, cb
     cb(Inventory.GetItems(player))
 end)
 
+-- Trunks and gloveboxes are not stashes.
+local NOT_STASH = { '^trunk%-', '^glovebox%-' }
+
 RegisterNetEvent("bp_lib:qb-inventory-new:openStash", function(stashName, data)
-    exports[Config.InventoryResource]:OpenInventory(source, stashName, data)
+    local src = source
+    if type(stashName) ~= 'string' or stashName == '' then return end
+    for _, pattern in ipairs(NOT_STASH) do
+        if stashName:lower():find(pattern) then return end
+    end
+    local allow = StashAllowed(src, stashName)
+    if not allow then return end
+    data = type(data) == 'table' and data or {}
+    exports[Config.InventoryResource]:OpenInventory(src, stashName, {
+        label = stashName, maxweight = allow.weight or data.maxweight, slots = allow.slots or data.slots,
+    })
 end)
 
 return Inventory

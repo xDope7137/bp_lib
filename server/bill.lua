@@ -76,6 +76,8 @@ local done, order, running = {}, {}, {}   -- fallback answers by script and refe
 -- here and the bank is away, the fallback never takes for it (bug 2026-11-27: the retry took a second time).
 -- Cleared when the bank answers that reference for sure: ok, or "not here" (it reads a known reference first).
 local unsure, unsureOrder = {}, {}
+-- references whose fallback take came back 'mismatch' (it may have landed): never charged again, by bp_lib or the bank
+local held, heldOrder = {}, {}
 
 local function refKey(by, opts)
     return type(opts.reference) == 'string' and opts.reference ~= '' and ((by or '') .. '\0' .. opts.reference) or nil
@@ -119,12 +121,22 @@ local function fallback(core, by, player, amount, reason, opts)
         again.again = true
         return true, again
     end
+    if key and held[key] then return false, 'error' end
     local M = core.Framework and core.Framework.Money
     if not M or not M.TryRemove then return false, 'error' end
     if key and running[key] then return false, 'busy' end            -- the same reference is being taken now
     if key then running[key] = true end
     local ok, took, why = pcall(M.TryRemove, src, n, from, reason)
-    if key then running[key] = nil end
+    -- the reference stays running until its answer is kept: paying the account below may wait
+    if key and not (ok and took == true) then running[key] = nil end
+    if ok and took ~= true and why == 'mismatch' then
+        if key then
+            held[key] = true
+            heldOrder[#heldOrder + 1] = key
+            if #heldOrder > KEPT then held[table.remove(heldOrder, 1)] = nil end
+        end
+        return false, 'error'
+    end
     if not ok then
         print(('^1[bp_lib] Bill.Charge fallback (%s): %s^0'):format(tostring(by), tostring(took)))
         return false, 'error'
@@ -145,6 +157,7 @@ local function fallback(core, by, player, amount, reason, opts)
         done[key] = out
         order[#order + 1] = key
         if #order > KEPT then done[table.remove(order, 1)] = nil end
+        running[key] = nil
     end
     return true, out
 end
@@ -159,6 +172,8 @@ function AttachBill(core)
         local kind = opts.kind or 'now'
         if kind ~= 'now' and kind ~= 'invoice' then return false, 'invalid' end
         local key = refKey(by, opts)
+        -- the fallback took it (or is taking it) while the bank was away: the bank does not know, so it is not asked
+        if key and (done[key] or held[key] or running[key]) then return fallback(core, by, player, amount, reason, opts) end
         local why
         if runs() then
             local ok, v = call('Charge', 'Charge', player, amount, reason, opts, by)

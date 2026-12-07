@@ -46,7 +46,10 @@ Core.Framework.RegisterCallback("bp_lib:GetPlayerInventory", function(player, cb
 end)
 
 Core.Framework.RegisterCallback("bp_lib:inventory:RegisterStash", function(player, cb, data)
-    exports[Config.InventoryResource]:RegisterStash(player, data.stashName, data.slots, data.weight) 
+    local name = type(data) == 'table' and data.stashName
+    local allow = type(name) == 'string' and name ~= '' and StashAllowed(player, name)
+    if not allow then return cb(false) end
+    exports[Config.InventoryResource]:RegisterStash(player, name, allow.slots or data.slots, allow.weight or data.weight)
     cb(true)
 end)
 

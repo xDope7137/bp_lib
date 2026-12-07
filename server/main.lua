@@ -121,6 +121,7 @@ AttachServerExtras(Core)
 AttachJobExtras(Core)
 AttachSociety(Core)
 AttachBill(Core)
+AttachStashes(Core)
 
 if Core.Framework and Core.Framework.RegisterCallback then
     Core.Framework.RegisterCallback("bp_lib:GetSkillData", function(source, cb)
@@ -165,8 +166,9 @@ if Core.Framework and Core.Framework.RegisterCallback then
         cb(skillData)
     end)
 
+    -- These three and bp_lib:SpawnVehicle share one limit: 30 spawns a minute per player.
     Core.Framework.RegisterCallback('bp_lib:CreateEntity', function(source, cb, model, pos, args)
-        if not source or not model or not pos then return cb(false) end
+        if not source or not model or not pos or not SpawnAllowed(source) then return cb(false) end
 
         local result = EntitySync.CreateEntity(model, pos, args or {})
         if not result then return cb(false) end
@@ -175,7 +177,7 @@ if Core.Framework and Core.Framework.RegisterCallback then
     end)
 
     Core.Framework.RegisterCallback('bp_lib:CreatePed', function(source, cb, model, pos, args)
-        if not source or not model or not pos then return cb(false) end
+        if not source or not model or not pos or not SpawnAllowed(source) then return cb(false) end
 
         local result = EntitySync.CreatePed(model, pos, args or {})
         if not result then return cb(false) end
@@ -184,7 +186,7 @@ if Core.Framework and Core.Framework.RegisterCallback then
     end)
 
     Core.Framework.RegisterCallback('bp_lib:CreateVehicle', function(source, cb, model, pos, args)
-        if not source or not model or not pos then return cb(false) end
+        if not source or not model or not pos or not SpawnAllowed(source) then return cb(false) end
 
         local result = EntitySync.CreateVehicle(model, pos, args or {})
         if not result then return cb(false) end
