@@ -25,7 +25,12 @@ Menu = function(title, options)
     ESX.OpenContext("right", menu, function(element, data)
         for k,v in pairs(menu) do
             if data.value == v.value then 
+                local option = options[v.value]
+                local onSelect = not option.disabled and option.onSelect
+                if not onSelect and not v.event then return end
                 ESX.CloseContext()
+                if onSelect then onSelect(v.args) end
+                if not v.event then return end
                 if v.isServer then 
                     TriggerServerEvent(v.event, v.args)
                 else 

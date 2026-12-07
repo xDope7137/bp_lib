@@ -10,6 +10,37 @@ function Helpers.NotifyKey(key, kind, ...)
     if Core and Core.Notify then Core.Notify(locale(key, ...), nil, kind or 'info') end
 end
 
+-- -------------------------------------------------------------------- menu --
+
+-- onSelect for the menus that only know events (qb, nh-context, ps-ui). A row with onSelect
+-- gets this local event and its number instead of its own event; its own event follows after.
+local menuRows = {}
+
+AddEventHandler('bp_lib:menu:picked', function(id)
+    if type(id) == 'table' then id = id[1] end
+    local row = menuRows[id]
+    if not row then return end
+    menuRows = {}
+    Wait(50) -- the menu closes itself after the event; onSelect may open the next one
+    local v = row.option
+    v.onSelect(v.args)
+    if not v.event then return end
+    local send = v.isServer and TriggerServerEvent or TriggerEvent
+    if row.spread then send(v.event, table.unpack(v.args or {})) else send(v.event, v.args) end
+end)
+
+--- Used by client/menu/ only. Starts a new menu and returns a function that gives each option's
+--- event, args and isServer. spread: this menu hands an event its args one by one.
+function Helpers.MenuPicks(spread)
+    local rows = {}
+    menuRows = rows
+    return function(option)
+        if not option.onSelect or option.disabled then return option.event, option.args, option.isServer end
+        rows[#rows + 1] = { option = option, spread = spread }
+        return 'bp_lib:menu:picked', { #rows }, false
+    end
+end
+
 -- ------------------------------------------------------------------ locale --
 
 local uiCache = {}  -- [resource][prefix list] = { key = text }

@@ -36,6 +36,11 @@ Menu = function(title, options)
         
         if not selectedOption then return end
         
+        if selectedOption.onSelect then
+            selectedOption.onSelect(selectedOption.args)
+            if not selectedOption.event and not selectedOption.serverEvent then return end
+        end
+
         if selectedOption.isServer then
             TMC.Functions.TriggerServerEvent(selectedOption.serverEvent, table.unpack(selectedOption.args or {}))
         else

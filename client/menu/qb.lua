@@ -1,5 +1,6 @@
 Menu = function(title, options)
     local menu = {}
+    local picks = Helpers.MenuPicks(false)
 
     menu[#menu + 1] = {
         header = title,
@@ -7,6 +8,7 @@ Menu = function(title, options)
     }
 
     for k, v in pairs(options) do
+        local event, args, isServer = picks(v)
         menu[#menu + 1] = {
             header = v.title,
             txt = v.description or nil,
@@ -14,9 +16,9 @@ Menu = function(title, options)
             disabled = v.disabled or false,
             hidden = v.hidden or false,
             params = {
-                isServer = v.isServer or nil,
-                event = v.event or nil,
-                args = v.args or nil
+                isServer = isServer or nil,
+                event = event or nil,
+                args = args or nil
             }
         }
     end 

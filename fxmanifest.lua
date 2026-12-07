@@ -1,7 +1,7 @@
 fx_version 'cerulean'
 game 'gta5'
 author 'BP Development'
-version '0.16.1'
+version '0.16.2'
 bp_script 'bp_lib'
 
 lua54 'yes'

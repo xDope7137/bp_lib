@@ -9,6 +9,7 @@ Menu = function(title, options)
                 icon = v.icon or false,
                 serverEvent = v.event or nil,
                 args = v.args or nil,
+                onSelect = v.onSelect,
                 disabled = v.disabled or false,
             }
         else
@@ -18,6 +19,7 @@ Menu = function(title, options)
                 icon = v.icon or false,
                 event = v.event or nil,
                 args = v.args or nil,
+                onSelect = v.onSelect,
                 disabled = v.disabled or false,
             }
         end

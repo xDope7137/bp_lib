@@ -3,9 +3,9 @@ Input = function(header, options)
 
     for _, v in pairs(options) do
         input[#input + 1] = {
-            text = v.title,
+            text = v.title or v.label,
             name = v.name,
-            type = v.type,
+            type = v.type == 'input' and 'text' or v.type,
             isRequired = v.isRequired or false,
             default = v.default,
             options = v.options or nil,
