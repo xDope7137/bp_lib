@@ -56,7 +56,15 @@ local function clean(value, max)
     if type(value) ~= 'string' then return nil end
     value = value:gsub('%^%d', ''):gsub('[%c]', ' '):gsub('%s+', ' '):match('^%s*(.-)%s*$')
     if value == '' then return nil end
-    if #value > max then value = value:sub(1, max - 3) .. '...' end
+    if #value > max then
+        local cut = max - 3
+        for _ = 1, 3 do     -- never inside a UTF-8 letter
+            local b = value:byte(cut + 1)
+            if b < 0x80 or b > 0xBF then break end
+            cut = cut - 1
+        end
+        value = value:sub(1, cut) .. '...'
+    end
     return value
 end
 

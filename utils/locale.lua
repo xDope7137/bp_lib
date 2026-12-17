@@ -24,18 +24,24 @@ function getLocales()
     return dict
 end
 
+-- nil when the script has no file for the language: json.decode may raise on nil, so it never sees one
+local function readLocales(resource, language)
+    local text = LoadResourceFile(resource, ('locales/%s.json'):format(language))
+    return text and json.decode(text) or nil
+end
+
 -- The lib passes its own name: when it is started from another resource's
 -- command, GetInvokingResource() returns that resource instead of nil.
 function loadLocales(resource)
     resource = resource or GetInvokingResource() or libResource
-    local locales = json.decode(LoadResourceFile(resource, ('locales/%s.json'):format(Config.Language)))
+    local locales = readLocales(resource, Config.Language)
 
     if not locales then
         local warning = "could not load 'locales/%s.json'"
         warn(warning:format(Config.Language))
 
         if Config.Language ~= 'en' then
-            locales = json.decode(LoadResourceFile(resource, 'locales/en.json'))
+            locales = readLocales(resource, 'en')
 
             if not locales then
                 warn(warning:format('en'))

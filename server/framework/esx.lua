@@ -40,8 +40,9 @@ Framework = {
             jobs = { jobs }
         end
 
-        for id, _ in pairs(ESX.GetPlayers()) do 
-            local xPlayer = ESX.GetPlayerFromId(id)
+        -- a list of player ids (strings on es_extended 1.16): the id is the value, not the key
+        for _, id in pairs(ESX.GetPlayers()) do
+            local xPlayer = ESX.GetPlayerFromId(tonumber(id))
             if not xPlayer then goto continue end
 
             for _, job in pairs(jobs) do 

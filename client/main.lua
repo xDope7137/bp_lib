@@ -52,7 +52,8 @@ Core.Utils = Utils
 -- 1 = 0.10.0 helpers, 2 = 0.11.0 (adds Core.Amount on this side; the rest is server only).
 -- 3 = 0.15.0: Core.Prompt (client/prompt/), Core.Anim (client/anim/), Core.Progress and bp_lib's own
 -- progress bar (client/progress/). The server counts apart (4 there = 0.14.0).
-Core.HelpersVersion = 3
+-- 4 = 0.17.0: Core.TakeKeys / FreeKeys / KeysTaken (client/helpers.lua).
+Core.HelpersVersion = 4
 for _, list in ipairs({ Helpers.Shared, Helpers.Client }) do
     for _, name in ipairs(list) do Core[name] = Helpers[name] end
 end

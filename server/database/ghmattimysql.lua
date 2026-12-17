@@ -1,10 +1,10 @@
 Database = {
     FetchSync = function(query, params)
-        return exports.ghmattimysql:execute(query, params)
+        return exports.ghmattimysql:executeSync(query, params)
     end,
 
     ExecuteSync = function(query, params)
-        return exports.ghmattimysql:execute(query, params)
+        return exports.ghmattimysql:executeSync(query, params)
     end,
 
     Insert = function(query, params, callback)

@@ -40,7 +40,8 @@ function Helpers.Identifier(src)
 end
 
 --- Name to show for a player: the character's full name, else the FiveM name, else
---- "player <id>". Trimmed and cut to `max` characters (64 when left out).
+--- "player <id>". Trimmed and cut to at most `max` bytes (64 when left out), never inside a letter:
+--- a strict database refuses half a Cyrillic letter.
 function Helpers.DisplayName(src, max)
     src = tonumber(src)
     if not src or src <= 0 then return 'console' end
@@ -54,7 +55,13 @@ function Helpers.DisplayName(src, max)
         end
     end
     if not name or name == '' then name = GetPlayerName(src) or ('player ' .. src) end
-    return tostring(name):sub(1, max or 64)
+    name, max = tostring(name), max or 64
+    for _ = 1, 3 do     -- the byte after the cut is the rest of a UTF-8 letter: cut before that letter
+        local b = max > 0 and name:byte(max + 1)
+        if not b or b < 0x80 or b > 0xBF then break end
+        max = max - 1
+    end
+    return name:sub(1, max)
 end
 
 -- ------------------------------------------------------------- rate limits --

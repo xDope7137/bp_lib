@@ -202,4 +202,33 @@ AddEventHandler('onClientResourceStop', function(res)
     end
 end)
 
-Helpers.Client = { 'NotifyKey', 'UILocale', 'RequestModel', 'RequestAnimDict', 'ReleaseModel', 'ReleaseAnimDict' }
+-- -------------------------------------------------------------------- keys --
+-- (0.17.0, owner 2026-12-01) A mode that takes the keyboard for a while (a photo mode, a walk mode) says so here.
+-- A key binding (RegisterKeyMapping) fires whatever controls are disabled, so every BP script that acts on a
+-- binding asks KeysTaken() first and skips its key while another script holds them.
+
+local keysBy = {}  -- [resource] = true
+
+--- The calling script holds the keys until FreeKeys() or until it stops.
+function Helpers.TakeKeys()
+    keysBy[Helpers.Caller()] = true
+end
+
+--- The calling script lets the keys go.
+function Helpers.FreeKeys()
+    keysBy[Helpers.Caller()] = nil
+end
+
+--- The name of another script that holds the keys now, or nil. A script never sees its own hold.
+function Helpers.KeysTaken()
+    local me = Helpers.Caller()
+    for res in pairs(keysBy) do
+        if res ~= me then return res end
+    end
+    return nil
+end
+
+AddEventHandler('onClientResourceStop', function(res) keysBy[res] = nil end)
+
+Helpers.Client = { 'NotifyKey', 'UILocale', 'RequestModel', 'RequestAnimDict', 'ReleaseModel', 'ReleaseAnimDict',
+    'TakeKeys', 'FreeKeys', 'KeysTaken' }

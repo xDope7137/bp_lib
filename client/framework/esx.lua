@@ -35,10 +35,10 @@ Framework = {
             return ESX.PlayerData.job?.label
         end,
         GetGrade = function()
-            return ESX.PlayerData.job?.grade?.level
+            return ESX.PlayerData.job?.grade
         end,
         GetGradeLabel = function()
-            return ESX.PlayerData.job?.grade?.name
+            return ESX.PlayerData.job?.grade_label
         end
     },
 

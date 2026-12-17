@@ -57,6 +57,9 @@ local function pop(entry)
 end
 
 local function callTagged(fw, fn, dir, player, amount, account, ...)
+    -- NaN passes every `balance < amount` check and turns the stored balance into NaN: nothing moves
+    local n = tonumber(amount)
+    if n and (n ~= n or n == math.huge or n == -math.huge) then return false end
     local entry = newEntry(fw, player, dir, amount, account)
     push(entry)
     local result = table.pack(pcall(fn, player, amount, account, ...))

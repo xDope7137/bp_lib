@@ -192,7 +192,8 @@ Returns the current balance for that account, or `0` for missing items / `nil` f
 
 ### `Core.Framework.Money.Remove(player, amount, account, reason?)`
 Same account values and `reason` as `Give`. Returns whatever the underlying framework returns.
-On Qbox this does not check the balance first, and Qbox lets bank money go below zero. When the
+Qbox, QBCore and ESX answer `false` and take nothing when the balance is lower than `amount`; ox and tmc
+do not check it. An amount that is NaN or infinite answers `false` everywhere, in `Give` too. When the
 money must really be there, use `TryRemove`.
 
 ### `Core.Framework.Money.TryRemove(player, amount, account, reason?)` (0.11.0)
@@ -1703,7 +1704,7 @@ Helpers BP scripts used to copy into every resource. Source: `shared/helpers.lua
 Anything that prints or keeps state uses the calling script's name (`GetInvokingResource()`),
 so scripts never share a tag, cache or rate limit. Tests: `tests/helpers.py` (lupa).
 
-Check for them with `Core.HelpersVersion` (1 in 0.10.0, 2 in 0.11.0; on the server 3 in 0.12.0 and 4 in 0.14.0; on the client 3 in 0.15.0, `Core.Prompt`). The two sides count apart. Stop with a clear message on
+Check for them with `Core.HelpersVersion` (1 in 0.10.0, 2 in 0.11.0; on the server 3 in 0.12.0 and 4 in 0.14.0; on the client 3 in 0.15.0, `Core.Prompt`, and 4 in 0.17.0, `Core.TakeKeys`). The two sides count apart. Stop with a clear message on
 older bp_lib:
 
 ```lua
@@ -1729,7 +1730,7 @@ A script that uses the 0.11.0 additions checks `(lib.HelpersVersion or 0) >= 2` 
 | `Core.Plate.Of(entity)` | both | Normalized plate of a vehicle, nil for no entity. |
 | `Core.IsAdmin(src, { ace, groups, console })` | server | ACE first, then any framework group. Console (src 0) only with `console = true`. |
 | `Core.Identifier(src)` | server | Character id as a string, nil when not loaded. Never throws. |
-| `Core.DisplayName(src, max?)` | server | Character name, else FiveM name, else `player <id>`; cut to `max` (64). `'console'` for src 0. |
+| `Core.DisplayName(src, max?)` | server | Character name, else FiveM name, else `player <id>`; cut to at most `max` bytes (64), never inside a letter. `'console'` for src 0. |
 | `Core.RateLimit(src, key, ms)` | server | true when allowed (and counted), false when the same key came within `ms`. |
 | `Core.Bucket(src, key, max, windowMs)` | server | true while fewer than `max` calls in the last `windowMs`. |
 | `Core.NotifyKey(src, key, kind?, ...)` | server | Notify with a locale key of the calling script. kind defaults to `'info'`. |
@@ -1746,6 +1747,9 @@ A script that uses the 0.11.0 additions checks `(lib.HelpersVersion or 0) >= 2` 
 | `Core.RequestAnimDict(dict, timeout?, keep?)` | client | true once loaded, false when missing or timed out (5000 ms). Needs a thread. Same 10 s hold as RequestModel since 0.16.0 (a clip already playing keeps going). `keep = true` holds it until `Core.ReleaseAnimDict` or until your script stops. |
 | `Core.ReleaseModel(model)` | client | 0.16.0. Drops your script's hold on a model loaded with `Core.RequestModel` at once. A plain `SetModelAsNoLongerNeeded` in your script does not do this: the request belongs to bp_lib. |
 | `Core.ReleaseAnimDict(dict)` | client | 0.16.0. Drops your script's hold on a dictionary loaded with `Core.RequestAnimDict`. |
+| `Core.TakeKeys()` | client | 0.17.0. Your script holds the keys while a mode of its own runs (a photo mode, a walk mode). Other BP scripts skip the keys of their key bindings meanwhile. Call `Core.FreeKeys()` when the mode ends; a stopped script lets go by itself. |
+| `Core.FreeKeys()` | client | 0.17.0. Your script lets the keys go. |
+| `Core.KeysTaken()` | client | 0.17.0. The name of another script that holds the keys, or nil (your own hold does not count). Ask it before acting on a `RegisterKeyMapping` key: a key binding fires even while another script disables that control. |
 
 `Core.Role` takes one table:
 
